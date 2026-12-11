@@ -1,0 +1,53 @@
+[Tests]
+  [setup]
+    type = RunCommand
+    command = 'bash ../setup.sh serial shape'
+  []
+  [shape]
+    type = RunApp
+    input = main.i
+    prereq = setup
+    max_parallel = 1
+    requirement = 'Hippo shall infer vector transfer types and interpolate all components into boundary and volume storage.'
+  []
+  [verify_shape]
+    type = PythonUnitTest
+    input = test.py
+    test_case = TestTransfer.test_shape
+    prereq = shape
+  []
+  [type_mismatch]
+    type = RunException
+    input = main.i
+    cli_args = 'Transfers/to_foam/foam_variable=FoamVariables/boundary_only'
+    expect_err = 'incompatible field type'
+    prereq = verify_shape
+    max_parallel = 1
+    requirement = 'Hippo shall reject scalar destination accessors for native vector source fields.'
+  []
+  [setup_mpi]
+    type = RunCommand
+    command = 'bash ../setup.sh mpi_4_2 shape'
+    prereq = type_mismatch
+  []
+  [nearest]
+    type = RunApp
+    input = main.i
+    cli_args = 'Transfers/to_foam/evaluation_method=nearest_location Transfers/to_foam/source_type=nodes MultiApps/receiver/min_procs_per_app=2 MultiApps/receiver/max_procs_per_app=2'
+    prereq = setup_mpi
+    min_parallel = 4
+    max_parallel = 4
+    requirement = 'Hippo shall transfer native vector nearest samples when only a subset of parent ranks hosts the destination.'
+  []
+  [reconstruct]
+    type = RunCommand
+    command = "reconstructPar -case child_case -time '1,2,3' -fields '(transferVector)'"
+    prereq = nearest
+  []
+  [verify_nearest]
+    type = PythonUnitTest
+    input = test.py
+    test_case = TestTransfer.test_nearest
+    prereq = reconstruct
+  []
+[]
