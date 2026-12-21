@@ -30,6 +30,11 @@ We currently have two examples for the conjugate heat transfer
 1. [Flow over heated plate:](step_by_step.md) a simple CHT case highlighting the basic syntax.
 2. [Shell and tube heat exchanger:](shell_tube_hx.md) a more  complex CHT with two fluid domains.
 
+## UserObjects
+
+[Box binning](box_binning.md) describes how to divide a straight region into uniform bins
+and locate points in the local coordinate system.
+
 ## Developer Guide
 
 See [here](developer_guide.md) for developer documentation.

@@ -2,7 +2,6 @@
 #include "InputParameters.h"
 
 #include <cmath>
-#include <limits>
 
 registerMooseObject("hippoApp", FoamBoxBinning);
 
@@ -33,10 +32,9 @@ FoamBoxBinning::FoamBoxBinning(const InputParameters & params)
     _normal(unitVectorParam("normal")),
     _width_direction(computeTransverseDirection()),
     _height_direction(_normal.cross(_width_direction)),
-    _length(getParam<Real>("length")),
     _width(getParam<Real>("width")),
     _height(getParam<Real>("height")),
-    _bin_length(_length / _nbins)
+    _bin_length(getParam<Real>("length") / _nbins)
 {
   for (const auto name : {"length", "width", "height"})
     if (!std::isfinite(getParam<Real>(name)))
@@ -67,8 +65,10 @@ FoamBoxBinning::computeTransverseDirection() const
 
   const auto width = up.cross(_normal);
   const Real magnitude = width.norm();
-  if (magnitude <= std::numeric_limits<Real>::epsilon() * 8)
-    paramError("up", "The reference direction must not be parallel to 'normal'.");
+  // Both vectors are unit length, so the magnitude is the sine of the angle between them.
+  if (magnitude < 1e-8)
+    paramError("up",
+               "The reference direction must not be parallel or nearly parallel to 'normal'.");
   return width / magnitude;
 }
 

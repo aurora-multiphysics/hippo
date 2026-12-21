@@ -1,0 +1,7 @@
+[Tests]
+  [geometry]
+    type = RunApp
+    input = box.i
+    requirement = 'A box binning UserObject shall be constructible without an OpenFOAM case.'
+  []
+[]

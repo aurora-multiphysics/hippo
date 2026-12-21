@@ -29,7 +29,6 @@ private:
   const RealVectorValue _normal;
   const RealVectorValue _width_direction;
   const RealVectorValue _height_direction;
-  const Real _length;
   const Real _width;
   const Real _height;
   const Real _bin_length;
