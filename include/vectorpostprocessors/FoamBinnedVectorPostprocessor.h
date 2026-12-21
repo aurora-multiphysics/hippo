@@ -17,6 +17,7 @@ public:
 
   FoamBinnedVectorPostprocessor(const InputParameters & params);
 
+  void initialSetup() override;
   void initialize() override;
   void execute() override = 0;
   void finalize() override {}
@@ -34,7 +35,16 @@ protected:
   /// First global index of each region, followed by the total number of bins.
   std::vector<unsigned int> _bin_offsets;
 
+  /// Locally owned OpenFOAM cell indices grouped by global bin.
+  std::vector<std::vector<Foam::label>> _bin_cells;
+
+  /// Fluid volumes summed across the application communicator, indexed by global bin.
+  std::vector<Real> _bin_volumes;
+
 private:
+  void buildCellAddressing();
+  void computeBinVolumes();
+
   VectorPostprocessorValue & _region;
   VectorPostprocessorValue & _bin;
   VectorPostprocessorValue & _x;
