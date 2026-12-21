@@ -32,8 +32,8 @@ We currently have two examples for the conjugate heat transfer
 
 ## UserObjects
 
-[Box binning](box_binning.md) describes how to divide a straight region into uniform bins
-and locate points in the local coordinate system.
+[Box binning](box_binning.md) describes how to divide a straight region into uniform bins,
+locate points and check the selected OpenFOAM fluid volumes with `FoamBinnedVolume`.
 
 ## Developer Guide
 

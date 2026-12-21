@@ -121,3 +121,84 @@ Other objects can query a `FoamBinningBase` through `numBins()`, `direction(poin
 `binCenter(i)`, `binLength(i)` and `bin(point)`. The last method returns a
 zero-based local index or `std::nullopt` outside the box. Both index-based
 methods report an error if the index is at least `numBins()`.
+
+## Checking fluid volumes before coupling
+
+Use `FoamBinnedVolume` to check which OpenFOAM cells the boxes select. For the
+two pipe sections above, add the following blocks to the `[UserObjects]` example.
+Replace `foam` and `wall` with your case directory and an existing boundary patch.
+Generate the OpenFOAM mesh first. With `solve = false`, Hippo still constructs
+the solver specified in `controlDict`, so the case must contain its required
+fields and dictionaries.
+
+```toml
+[Mesh]
+  type = FoamMesh
+  case = foam
+  foam_patch = wall
+[]
+
+[Problem]
+  type = FoamProblem
+  solve = false
+[]
+
+[Executioner]
+  type = Transient
+  dt = 1
+  num_steps = 1
+[]
+
+[VectorPostprocessors]
+  [volume]
+    type = FoamBinnedVolume
+    binning = 'pipe extension'
+    execute_on = INITIAL
+  []
+[]
+
+[Outputs]
+  [csv]
+    type = CSV
+    file_base = bins
+    execute_on = INITIAL
+  []
+[]
+```
+
+The file `bins_volume_0000.csv` contains one row per bin. The first four rows
+describe `pipe` and the last row describes `extension`.
+
+| Column | Meaning |
+| --- | --- |
+| `region` | Zero-based position in the `binning` list. |
+| `bin` | Zero-based bin index within that region, increasing along its normal. |
+| `x`, `y`, `z` | Coordinates of the geometric bin centre on the box axis. |
+| `volume` | Sum of OpenFOAM cell volumes assigned to the bin, in m³ for a mesh in metres. |
+
+The diagnostic searches the entire OpenFOAM volume mesh. The `foam_patch`
+selection defines the MOOSE surface mesh and does not restrict this search.
+Each cell contributes its **entire volume** to the bin containing its centre.
+For example, a cell centred at `x = 0.4` on the pipe axis contributes entirely
+to `extension`, even if part of it lies in `pipe`. Hippo computes the assignments
+and volumes once during setup. Use this diagnostic with a static mesh.
+
+### Checking coverage
+
+- If the boxes should cover the whole mesh, compare the sum of the `volume`
+  column with the total volume from `checkMesh`. Hippo skips cells whose centres
+  lie outside every box. A shortfall can indicate a gap or an undersized box.
+- For a straight pipe with uniform cross-section, compare each volume with the
+  flow area times the bin length. In this example the final bin is twice as long
+  as the others. Expect some variation where bin faces cut through cells.
+- Within one `FoamBinnedVolume`, each region may appear only once. If two regions
+  contain the same cell centre, Hippo reports the point and both names. Geometric
+  overlap that contains no cell centres passes this check.
+- In parallel, decompose the case for the number of ranks used by Hippo. A bin
+  can be empty on individual ranks. If its summed volume is zero across all ranks,
+  Hippo reports the region name and local bin index. Check the box position and
+  orientation, reduce `nbins`, or refine the mesh.
+
+For a runnable example, see `test/tests/vectorpostprocessors/binned_volume/volume.i`.
+Run `./run_tests --re vectorpostprocessors/binned_volume` from the repository root
+to generate the channel mesh and check the serial and two-rank results.

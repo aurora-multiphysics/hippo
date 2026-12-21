@@ -1,0 +1,65 @@
+[Tests]
+  [setup]
+    type = RunCommand
+    command = 'bash -c "mkdir -p foam/0 foam/constant && blockMesh -case foam && decomposePar -case foam -force && rm -f bins_*.csv"'
+  []
+  [serial]
+    type = RunApp
+    input = volume.i
+    prereq = setup
+    max_parallel = 1
+  []
+  [verify_serial]
+    type = PythonUnitTest
+    input = test.py
+    prereq = serial
+    requirement = 'Binned volumes shall reproduce whole-cell volumes in input order across repeated executions.'
+  []
+  # The two runs share a file base. A missing MPI output must fail verification.
+  [clean_serial]
+    type = RunCommand
+    command = 'bash -c "rm -f bins_*.csv"'
+    prereq = verify_serial
+  []
+  [parallel]
+    type = RunApp
+    input = volume.i
+    prereq = clean_serial
+    min_parallel = 2
+    max_parallel = 2
+  []
+  [verify_parallel]
+    type = PythonUnitTest
+    input = test.py
+    prereq = parallel
+    requirement = 'Bins spanning processors and bins empty on one processor shall match the serial volumes.'
+  []
+  [overlap]
+    type = RunException
+    input = volume.i
+    prereq = setup
+    max_parallel = 1
+    cli_args = 'UserObjects/head/length=0.3'
+    expect_err = "belongs to both binning regions 'tail' and 'head'"
+    requirement = 'A cell centre in two regions shall identify both regions in the error.'
+  []
+  [empty_bin]
+    type = RunException
+    input = volume.i
+    prereq = setup
+    max_parallel = 1
+    # The last bin of head is local bin 2 and global bin 5.
+    cli_args = 'UserObjects/head/nbins=3'
+    expect_err = "Bin 2 in region 'head' has no positive fluid volume"
+    requirement = 'An empty bin shall be reported by region name and local index.'
+  []
+  [duplicate_region]
+    type = RunException
+    input = volume.i
+    prereq = setup
+    max_parallel = 1
+    cli_args = "VectorPostprocessors/sections/binning='tail tail'"
+    expect_err = "Binning UserObject 'tail' is listed more than once"
+    requirement = 'A repeated region in a single binning list shall be rejected.'
+  []
+[]
