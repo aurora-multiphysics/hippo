@@ -1,3 +1,8 @@
+# Bin centres in physical order (head 0, tail 1, tail 0).
+sample_points = '0.1 0.1 0.1
+                 0.4 0.1 0.1
+                 0.8 0.1 0.1'
+
 [Mesh]
   type = FoamMesh
   case = foam
@@ -127,6 +132,34 @@
     binning = diagonal
     foam_variable = U
     component = normal
+  []
+  [volume_sections]
+    type = FoamBinnedVolume
+    binning = 'tail head'
+    execute_on = TIMESTEP_END
+  []
+
+  # Write each rank's samples separately, including bins with no cells on that rank.
+  [sample_temperature]
+    type = SpatialUserObjectVectorPostprocessor
+    userobject = temperature_sections
+    points = '${sample_points}'
+    execute_on = 'INITIAL TIMESTEP_END'
+    parallel_type = DISTRIBUTED
+  []
+  [sample_velocity]
+    type = SpatialUserObjectVectorPostprocessor
+    userobject = velocity_sections
+    points = '${sample_points}'
+    execute_on = TIMESTEP_END
+    parallel_type = DISTRIBUTED
+  []
+  [sample_volume]
+    type = SpatialUserObjectVectorPostprocessor
+    userobject = volume_sections
+    points = '${sample_points}'
+    execute_on = TIMESTEP_END
+    parallel_type = DISTRIBUTED
   []
 []
 

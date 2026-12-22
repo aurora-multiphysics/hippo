@@ -1,13 +1,11 @@
 #pragma once
 
+#include "FoamBinMap.h"
 #include "GeneralVectorPostprocessor.h"
 #include "HippoInterface.h"
 
-#include <functional>
 #include <optional>
 #include <vector>
-
-class FoamBinningBase;
 
 /// Common geometry and global indexing for spatially binned OpenFOAM quantities.
 class FoamBinnedVectorPostprocessor : public GeneralVectorPostprocessor, protected HippoInterface
@@ -30,16 +28,12 @@ protected:
   virtual const VectorPostprocessorValue & spatialValues() const = 0;
 
   /// Total number of bins across all regions.
-  unsigned int numBins() const { return _bin_offsets.back(); }
+  unsigned int numBins() const { return _bin_map.numBins(); }
 
   /// Return the unique global bin index or std::nullopt outside all regions.
-  std::optional<unsigned int> bin(const Point & point) const;
+  std::optional<unsigned int> bin(const Point & point) const { return _bin_map.bin(point); }
 
-  /// Binning UserObjects in input order, owned by the problem.
-  std::vector<std::reference_wrapper<const FoamBinningBase>> _binnings;
-
-  /// First global index of each region, followed by the total number of bins.
-  std::vector<unsigned int> _bin_offsets;
+  const FoamBinMap _bin_map;
 
   /// Locally owned OpenFOAM cell indices grouped by global bin.
   std::vector<std::vector<Foam::label>> _bin_cells;
@@ -48,6 +42,7 @@ protected:
   std::vector<Real> _bin_volumes;
 
 private:
+  std::vector<FoamBinMap::BinningRef> getBinnings() const;
   void buildCellAddressing();
   void computeBinVolumes();
 

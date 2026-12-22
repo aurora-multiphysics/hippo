@@ -1,7 +1,6 @@
 #include "FoamBinnedVectorPostprocessor.h"
 #include "FoamBinningBase.h"
 #include "InputParameters.h"
-#include "MultiAppGeneralFieldTransfer.h"
 
 #include <volFields.H>
 
@@ -21,72 +20,38 @@ FoamBinnedVectorPostprocessor::validParams()
 FoamBinnedVectorPostprocessor::FoamBinnedVectorPostprocessor(const InputParameters & params)
   : GeneralVectorPostprocessor(params),
     HippoInterface(this),
-    _bin_offsets{0},
+    _bin_map(getBinnings()),
     _region(declareVector("region")),
     _bin(declareVector("bin")),
     _x(declareVector("x")),
     _y(declareVector("y")),
     _z(declareVector("z"))
 {
+}
+
+std::vector<FoamBinMap::BinningRef>
+FoamBinnedVectorPostprocessor::getBinnings() const
+{
   const auto & names = getParam<std::vector<UserObjectName>>("binning");
   if (names.empty())
     paramError("binning", "Provide at least one binning UserObject.");
 
+  std::vector<FoamBinMap::BinningRef> binnings;
   std::set<UserObjectName> seen;
   for (const auto & name : names)
   {
     if (!seen.insert(name).second)
       paramError("binning", "Binning UserObject '", name, "' is listed more than once.");
 
-    const auto & binning = getUserObjectByName<FoamBinningBase>(name);
-    _binnings.emplace_back(binning);
-    _bin_offsets.push_back(numBins() + binning.numBins());
+    binnings.emplace_back(getUserObjectByName<FoamBinningBase>(name));
   }
-}
-
-std::optional<unsigned int>
-FoamBinnedVectorPostprocessor::bin(const Point & point) const
-{
-  std::optional<unsigned int> global_bin;
-  std::optional<std::reference_wrapper<const FoamBinningBase>> match;
-  for (std::size_t region = 0; region < _binnings.size(); ++region)
-  {
-    const auto & binning = _binnings[region].get();
-    const auto local_bin = binning.bin(point);
-    if (!local_bin)
-      continue;
-
-    if (match)
-      mooseError("Point ",
-                 point,
-                 " belongs to both binning regions '",
-                 match->get().name(),
-                 "' and '",
-                 binning.name(),
-                 "'.");
-
-    match = _binnings[region];
-    global_bin = _bin_offsets[region] + *local_bin;
-  }
-  return global_bin;
+  return binnings;
 }
 
 Real
 FoamBinnedVectorPostprocessor::spatialValue(const Point & point) const
 {
-  const auto index = bin(point);
-  if (!index)
-    return GeneralFieldTransfer::OutOfMeshValue;
-
-  const auto & values = spatialValues();
-  if (values.size() != numBins())
-    mooseError("Cannot sample '",
-               name(),
-               "' at ",
-               point,
-               " before its first successful evaluation. Check the execution schedule.");
-
-  return values[*index];
+  return _bin_map.spatialValue(point, spatialValues(), name());
 }
 
 void
@@ -126,13 +91,15 @@ FoamBinnedVectorPostprocessor::computeBinVolumes()
 
   // A bin may be empty on any individual rank.
   gatherSum(_bin_volumes);
-  for (std::size_t region = 0; region < _binnings.size(); ++region)
-    for (unsigned int local = 0; local < _binnings[region].get().numBins(); ++local)
-      if (_bin_volumes[_bin_offsets[region] + local] <= 0)
+  const auto & binnings = _bin_map.binnings();
+  const auto & offsets = _bin_map.binOffsets();
+  for (std::size_t region = 0; region < binnings.size(); ++region)
+    for (unsigned int local = 0; local < binnings[region].get().numBins(); ++local)
+      if (_bin_volumes[offsets[region] + local] <= 0)
         mooseError("Bin ",
                    local,
                    " in region '",
-                   _binnings[region].get().name(),
+                   binnings[region].get().name(),
                    "' has no positive fluid volume. Check the bin dimensions and mesh resolution.");
 }
 
@@ -145,12 +112,14 @@ FoamBinnedVectorPostprocessor::initialize()
   _y.resize(numBins());
   _z.resize(numBins());
 
-  for (std::size_t region = 0; region < _binnings.size(); ++region)
+  const auto & binnings = _bin_map.binnings();
+  const auto & offsets = _bin_map.binOffsets();
+  for (std::size_t region = 0; region < binnings.size(); ++region)
   {
-    const auto & binning = _binnings[region].get();
+    const auto & binning = binnings[region].get();
     for (unsigned int local = 0; local < binning.numBins(); ++local)
     {
-      const auto global = _bin_offsets[region] + local;
+      const auto global = offsets[region] + local;
       const auto center = binning.binCenter(local);
       _region[global] = region;
       _bin[global] = local;

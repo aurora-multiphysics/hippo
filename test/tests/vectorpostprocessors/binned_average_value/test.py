@@ -22,10 +22,28 @@ SECTION_U = np.array([U_B, (U_A + U_B) / 2, U_A])
 class TestFoamBinnedAverageValue(unittest.TestCase):
     """Verify the same field averages in serial and on two MPI ranks."""
 
-    def read_csv(self, name, step=1):
+    ranks = (0,)
+
+    def read_csv(self, name, step=1, rank=None):
         filename = f"average_{name}_{step:04d}.csv"
-        data = np.genfromtxt(filename, delimiter=",", names=True, ndmin=1)
-        return data
+        if rank is not None:
+            filename += f".{rank}"
+        return np.genfromtxt(filename, delimiter=",", names=True, ndmin=1)
+
+    def assert_samples(self, name, step, expected):
+        for rank in self.ranks:
+            with self.subTest(name=name, step=step, rank=rank):
+                samples = self.read_csv(name, step, rank)[name]
+                self.assertEqual(samples.shape, (3,))
+                np.testing.assert_allclose(samples, expected, **TOL)
+
+    def test_spatial_samples(self):
+        # Points are ordered by increasing x, opposite to the source vectors.
+        self.assert_samples("sample_temperature", 0, [300.0, 300.0, 300.0])
+        for step in (1, 2):
+            self.assert_samples("sample_temperature", step, SECTION_X[::-1] * step * DT)
+            self.assert_samples("sample_velocity", step, [2.0, -0.5, 1.0])
+            self.assert_samples("sample_volume", step, [0.008, 0.016, 0.016])
 
     def test_constant_scalar(self):
         for name, count in (("temperature", 1), ("temperature_sections", 3)):
@@ -104,3 +122,9 @@ class TestFoamBinnedAverageValue(unittest.TestCase):
                 first = self.read_csv(name, step=1)
                 second = self.read_csv(name, step=2)
                 np.testing.assert_array_equal(first["average"], second["average"])
+
+
+class TestParallelFoamBinnedAverageValue(TestFoamBinnedAverageValue):
+    """Require independent samples from both ranks, including remote bins."""
+
+    ranks = (0, 1)

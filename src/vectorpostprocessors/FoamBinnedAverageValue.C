@@ -81,10 +81,12 @@ FoamBinnedAverageValue::execute()
       mooseError("Unhandled vector component.");
     };
 
-    for (std::size_t region = 0; region < _binnings.size(); ++region)
+    const auto & binnings = _bin_map.binnings();
+    const auto & offsets = _bin_map.binOffsets();
+    for (std::size_t region = 0; region < binnings.size(); ++region)
     {
-      const auto & binning = _binnings[region].get();
-      for (unsigned int i = _bin_offsets[region]; i < _bin_offsets[region + 1]; ++i)
+      const auto & binning = binnings[region].get();
+      for (unsigned int i = offsets[region]; i < offsets[region + 1]; ++i)
         for (const auto cell : _bin_cells[i])
           integrals[i] += value(cell, binning) * volumes[cell];
     }

@@ -1,7 +1,7 @@
 [Tests]
   [setup]
     type = RunCommand
-    command = 'bash -c "foamCleanCase -case foam && blockMesh -case foam && decomposePar -case foam -force && rm -f average_*.csv"'
+    command = 'bash -c "foamCleanCase -case foam && blockMesh -case foam && decomposePar -case foam -force && rm -f average_*.csv average_*.csv.*"'
   []
   [serial]
     type = RunApp
@@ -12,12 +12,13 @@
   [verify_serial]
     type = PythonUnitTest
     input = test.py
+    test_case = TestFoamBinnedAverageValue
     prereq = serial
-    requirement = 'Binned averages shall reproduce volume-weighted scalar fields, vector components, speeds and signed projections.'
+    requirement = 'Binned averages shall reproduce volume-weighted scalar fields, vector components, speeds and signed projections. Spatial samples shall return the current temperature, velocity and volume in physical order.'
   []
   [clean_serial]
     type = RunCommand
-    command = 'bash -c "rm -f average_*.csv"'
+    command = 'bash -c "rm -f average_*.csv average_*.csv.*"'
     prereq = verify_serial
   []
   [parallel]
@@ -30,8 +31,9 @@
   [verify_parallel]
     type = PythonUnitTest
     input = test.py
+    test_case = TestParallelFoamBinnedAverageValue
     prereq = parallel
-    requirement = 'Binned averages shall agree with analytical results for bins shared between ranks and bins owned by one rank.'
+    requirement = 'Binned averages and spatial samples on both ranks shall agree with analytical results for shared bins and bins owned by one rank.'
   []
   [missing_field]
     type = RunException
