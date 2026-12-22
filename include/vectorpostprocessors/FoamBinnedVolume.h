@@ -12,6 +12,9 @@ public:
 
   void execute() override;
 
+protected:
+  const VectorPostprocessorValue & spatialValues() const override { return _volume; }
+
 private:
   VectorPostprocessorValue & _volume;
 };

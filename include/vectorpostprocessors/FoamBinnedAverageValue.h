@@ -15,6 +15,9 @@ public:
 
   void execute() override;
 
+protected:
+  const VectorPostprocessorValue & spatialValues() const override { return _average; }
+
 private:
   /// Define the Component enum and generate getComponentOptions() for the MOOSE input parameter.
   CreateMooseEnumClass(Component, x, y, z, normal, magnitude);

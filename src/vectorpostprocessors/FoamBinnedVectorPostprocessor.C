@@ -1,6 +1,7 @@
 #include "FoamBinnedVectorPostprocessor.h"
 #include "FoamBinningBase.h"
 #include "InputParameters.h"
+#include "MultiAppGeneralFieldTransfer.h"
 
 #include <volFields.H>
 
@@ -68,6 +69,24 @@ FoamBinnedVectorPostprocessor::bin(const Point & point) const
     global_bin = _bin_offsets[region] + *local_bin;
   }
   return global_bin;
+}
+
+Real
+FoamBinnedVectorPostprocessor::spatialValue(const Point & point) const
+{
+  const auto index = bin(point);
+  if (!index)
+    return GeneralFieldTransfer::OutOfMeshValue;
+
+  const auto & values = spatialValues();
+  if (values.size() != numBins())
+    mooseError("Cannot sample '",
+               name(),
+               "' at ",
+               point,
+               " before its first successful evaluation. Check the execution schedule.");
+
+  return values[*index];
 }
 
 void

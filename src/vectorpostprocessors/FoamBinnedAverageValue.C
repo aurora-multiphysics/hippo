@@ -45,13 +45,13 @@ FoamBinnedAverageValue::execute()
   const auto & mesh = getFvMesh();
   const auto & volumes = mesh.V();
 
-  _average.assign(numBins(), 0.0);
+  VectorPostprocessorValue integrals(numBins(), 0.0);
   if (!_is_vector)
   {
     const auto & field = mesh.lookupObject<Foam::volScalarField>(_foam_variable);
     for (unsigned int i = 0; i < numBins(); ++i)
       for (const auto cell : _bin_cells[i])
-        _average[i] += field[cell] * volumes[cell];
+        integrals[i] += field[cell] * volumes[cell];
   }
   else
   {
@@ -86,12 +86,15 @@ FoamBinnedAverageValue::execute()
       const auto & binning = _binnings[region].get();
       for (unsigned int i = _bin_offsets[region]; i < _bin_offsets[region + 1]; ++i)
         for (const auto cell : _bin_cells[i])
-          _average[i] += value(cell, binning) * volumes[cell];
+          integrals[i] += value(cell, binning) * volumes[cell];
     }
   }
 
   // Sum the integrals across ranks before dividing by the global bin volumes.
-  gatherSum(_average);
+  gatherSum(integrals);
   for (unsigned int i = 0; i < numBins(); ++i)
-    _average[i] /= _bin_volumes[i];
+    integrals[i] /= _bin_volumes[i];
+
+  // Publish only the completed averages to spatial and reporter consumers.
+  _average.swap(integrals);
 }

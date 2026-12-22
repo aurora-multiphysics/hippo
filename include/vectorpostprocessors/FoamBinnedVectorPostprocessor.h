@@ -22,7 +22,13 @@ public:
   void execute() override = 0;
   void finalize() override {}
 
+  /// Sample the most recently evaluated quantity, returning the transfer sentinel outside all bins.
+  Real spatialValue(const Point & point) const override;
+
 protected:
+  /// Primary globally reduced quantity in global bin order.
+  virtual const VectorPostprocessorValue & spatialValues() const = 0;
+
   /// Total number of bins across all regions.
   unsigned int numBins() const { return _bin_offsets.back(); }
 
