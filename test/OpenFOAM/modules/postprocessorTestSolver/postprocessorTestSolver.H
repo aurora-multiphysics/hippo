@@ -25,8 +25,8 @@ Class
     Foam::solvers::postprocessorTestSolver
 
 Description
-    Solver module to test OpenFOAM-specifc Postprocessors. Based on Solid
-    solver
+    Fluid solver for testing OpenFOAM postprocessors with a prescribed
+    velocity field and a time-dependent temperature profile.
 
 SourceFiles
     postprocessorTestSolver.C
@@ -76,15 +76,13 @@ public:
   //- Called at the beginning of the PIMPLE loop
   virtual void prePredictor() {};
 
-  //- Construct and optionally solve the momentum equation
+  //- Leave the prescribed velocity field unchanged
   virtual void momentumPredictor() {};
 
-  //- Construct and solve the energy equation,
-  //  convert to temperature
-  //  and update thermophysical and transport properties
+  //- Set sensible enthalpy to impose the temperature profile T(x, t) = x * t
   virtual void thermophysicalPredictor();
 
-  //- Construct and solve the pressure equation in the PISO loop
+  //- Skip the pressure correction
   virtual void pressureCorrector() {};
 
   //- Correct the thermophysical transport modelling

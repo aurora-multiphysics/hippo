@@ -49,7 +49,6 @@ addToRunTimeSelectionTable(solver, postprocessorTestSolver, fvMesh);
 // * * * * * * * * * * * * * Protected Member Functions  * * * * * * * * * * //
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
-// Solver based on solid.C module
 Foam::solvers::postprocessorTestSolver::postprocessorTestSolver(fvMesh & mesh) : fluid(mesh) {}
 
 // * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * * //
@@ -66,23 +65,18 @@ Foam::solvers::postprocessorTestSolver::preSolve()
 void
 Foam::solvers::postprocessorTestSolver::thermophysicalPredictor()
 {
-  // To set temperature for testing, internal energy must be set. The
-  // thermo_.correct() call calculates Temperature.
-
-  // Get e and Cv
   volScalarField & h = thermo_.he();
   const volScalarField & Cp = thermo_.Cp();
 
-  // Set e to Cv*(xy + yz + xz)t which gives a non-uniform be first order value of wall heat flux at
-  // all boundaries.
-  // auto x_mesh =
+  // Prescribe T(x, t) = x * t at cell centres and boundary face centres.
   volScalarField t(IOobject("0", "0", mesh_),
                    mesh_,
                    dimTemperature,
                    time().userTimeValue() * mesh_.C().component(0)->internalField(),
                    time().userTimeValue() * mesh_.C().component(0)->boundaryField());
-  h = Cp * t;
 
+  // The test cases use constant Cp and Tref = 0, so sensible enthalpy is h = Cp * T.
+  h = Cp * t;
   thermo_.correct();
 }
 

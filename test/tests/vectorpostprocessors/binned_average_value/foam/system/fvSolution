@@ -1,0 +1,51 @@
+FoamFile
+{
+    version 2.0;
+    format  ascii;
+    class   dictionary;
+    object  fvSolution;
+}
+
+solvers
+{
+    rho
+    {
+        solver          diagonal;
+    }
+
+    rhoFinal
+    {
+        $rho;
+    }
+
+    "(U|h|p_rgh)"
+    {
+        solver           PBiCGStab;
+        preconditioner   DILU;
+        tolerance        1e-8;
+        relTol           1e-8;
+    }
+
+    "(U|h|p_rgh)Final"
+    {
+        $U;
+        tolerance        1e-8;
+        relTol           1e-8;
+    }
+}
+
+PIMPLE
+{
+    momentumPredictor   yes;
+    pRefCell            0;
+    pRefValue           0;
+}
+
+relaxationFactors
+{
+    equations
+    {
+        h               1;
+        U               1;
+    }
+}

@@ -1,0 +1,16 @@
+FoamFile
+{
+    version 2.0;
+    format  ascii;
+    class   dictionary;
+    object  decomposeParDict;
+}
+
+// Split after the fourth cell, at x = 0.4.
+numberOfSubdomains 2;
+method simple;
+simpleCoeffs
+{
+    n (2 1 1);
+    delta 0.001;
+}

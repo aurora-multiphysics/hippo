@@ -1,0 +1,81 @@
+[Tests]
+  [setup]
+    type = RunCommand
+    command = 'bash -c "foamCleanCase -case foam && blockMesh -case foam && decomposePar -case foam -force && rm -f average_*.csv"'
+  []
+  [serial]
+    type = RunApp
+    input = average.i
+    prereq = setup
+    max_parallel = 1
+  []
+  [verify_serial]
+    type = PythonUnitTest
+    input = test.py
+    prereq = serial
+    requirement = 'Binned averages shall reproduce volume-weighted scalar fields, vector components, speeds and signed projections.'
+  []
+  [clean_serial]
+    type = RunCommand
+    command = 'bash -c "rm -f average_*.csv"'
+    prereq = verify_serial
+  []
+  [parallel]
+    type = RunApp
+    input = average.i
+    prereq = clean_serial
+    min_parallel = 2
+    max_parallel = 2
+  []
+  [verify_parallel]
+    type = PythonUnitTest
+    input = test.py
+    prereq = parallel
+    requirement = 'Binned averages shall agree with analytical results for bins shared between ranks and bins owned by one rank.'
+  []
+  [missing_field]
+    type = RunException
+    input = average.i
+    prereq = setup
+    max_parallel = 1
+    cli_args = 'VectorPostprocessors/temperature/foam_variable=missing'
+    expect_err = "No OpenFOAM volScalarField or volVectorField named 'missing' was found"
+    requirement = 'A missing OpenFOAM field shall be identified by name.'
+  []
+  [unsupported_field]
+    type = RunException
+    input = average.i
+    prereq = setup
+    max_parallel = 1
+    cli_args = 'VectorPostprocessors/temperature/foam_variable=phi'
+    expect_err = "No OpenFOAM volScalarField or volVectorField named 'phi' was found"
+    requirement = 'A surface flux field shall be rejected for volume averaging.'
+  []
+  [scalar_component]
+    type = RunException
+    input = average.i
+    prereq = setup
+    max_parallel = 1
+    cli_args = 'VectorPostprocessors/temperature/component=x'
+    expect_err = "Field 'T' is a scalar field"
+    requirement = 'A Cartesian component shall be rejected for a scalar field.'
+  []
+  [scalar_magnitude]
+    type = RunException
+    input = average.i
+    prereq = setup
+    max_parallel = 1
+    cli_args = 'VectorPostprocessors/temperature/component=magnitude'
+    expect_err = "Field 'T' is a scalar field"
+    requirement = 'Explicitly selecting the default magnitude shall be rejected for a scalar field.'
+  []
+  [invalid_component]
+    type = RunException
+    input = average.i
+    prereq = setup
+    max_parallel = 1
+    cli_args = 'VectorPostprocessors/velocity_x/component=invalid'
+    expect_err = 'Invalid option "invalid" in MooseEnum'
+    requirement = 'An unknown vector component shall be rejected.'
+  []
+[]
