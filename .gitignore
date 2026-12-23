@@ -281,3 +281,6 @@ conf_vars.mk
 
 # apptainer image files
 *.sif
+
+# python virtual environment
+.venv

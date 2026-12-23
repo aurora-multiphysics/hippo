@@ -1,0 +1,19 @@
+[Tests]
+  [setup]
+    type = RunCommand
+    command = 'bash setup.sh'
+  []
+  [serial]
+    type = RunApp
+    input = main.i
+    prereq = setup
+    max_parallel = 1
+  []
+  [verify_serial]
+    type = PythonUnitTest
+    input = test.py
+    test_case = TestBinnedTransfer
+    prereq = serial
+    requirement = 'The one-dimensional parent shall receive binned streamwise velocity and temperature in physical order at initialisation and at each timestep.'
+  []
+[]
