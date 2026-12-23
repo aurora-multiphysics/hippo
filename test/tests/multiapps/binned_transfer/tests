@@ -1,4 +1,6 @@
 [Tests]
+  parallel_scheduling = True
+
   [setup]
     type = RunCommand
     command = 'bash setup.sh'
@@ -12,8 +14,85 @@
   [verify_serial]
     type = PythonUnitTest
     input = test.py
-    test_case = TestBinnedTransfer
+    test_case = TestBinnedTransfer.test_serial
     prereq = serial
     requirement = 'The one-dimensional parent shall receive binned streamwise velocity and temperature in physical order at initialisation and at each timestep.'
+  []
+
+  [parallel]
+    type = RunApp
+    input = main.i
+    prereq = setup
+    min_parallel = 2
+    max_parallel = 2
+    cli_args = 'hippo0:Mesh/case=foam_parallel Outputs/csv/file_base=parallel'
+  []
+  [verify_parallel]
+    type = PythonUnitTest
+    input = test.py
+    test_case = TestBinnedTransfer.test_parallel
+    prereq = parallel
+    requirement = 'On two MPI ranks the parent shall receive the serial analytical values for shared bins and bins owned by a single rank.'
+  []
+
+  # Both coverage tests add one element centred at x = 1.1, beyond the tail.
+  [strict_coverage]
+    type = RunException
+    input = main.i
+    prereq = setup
+    max_parallel = 1
+    cli_args = "hippo0:Mesh/case=foam_strict_coverage Outputs/csv/file_base=strict_coverage
+                Mesh/channel/points='0 0.1 0.1  0.2 0.1 0.1  0.6 0.1 0.1  1 0.1 0.1  1.2 0.1 0.1'"
+    expect_err = 'No source value for element [0-9]+ on parent app could be located'
+    requirement = 'Strict coverage shall report a parent element whose centre lies outside all bins.'
+  []
+  [extrapolation]
+    type = RunApp
+    input = main.i
+    prereq = setup
+    max_parallel = 1
+    cli_args = "hippo0:Mesh/case=foam_extrapolation Outputs/csv/file_base=extrapolation
+                Mesh/channel/points='0 0.1 0.1  0.2 0.1 0.1  0.6 0.1 0.1  1 0.1 0.1  1.2 0.1 0.1'
+                Transfers/velocity_from_foam/error_on_miss=false
+                Transfers/velocity_from_foam/extrapolation_constant=-99
+                Transfers/temperature_from_foam/error_on_miss=false
+                Transfers/temperature_from_foam/extrapolation_constant=-999"
+  []
+  [verify_extrapolation]
+    type = PythonUnitTest
+    input = test.py
+    test_case = TestBinnedTransfer.test_extrapolation
+    prereq = extrapolation
+    requirement = 'Each transfer shall apply its extrapolation constant only to the uncovered parent element.'
+  []
+
+  [translated]
+    type = RunApp
+    input = main.i
+    prereq = setup
+    max_parallel = 1
+    cli_args = "hippo0:Mesh/case=foam_translated Outputs/csv/file_base=translated
+                MultiApps/hippo/positions='2 0 0'
+                Mesh/channel/points='2 0.1 0.1  2.2 0.1 0.1  2.6 0.1 0.1  3 0.1 0.1'"
+  []
+  [verify_translated]
+    type = PythonUnitTest
+    input = test.py
+    test_case = TestBinnedTransfer.test_translated
+    prereq = translated
+    requirement = 'Translating the parent line and child together shall preserve the fields evaluated in child coordinates.'
+  []
+
+  [overlap]
+    type = RunException
+    input = main.i
+    prereq = setup
+    max_parallel = 1
+    # Only the parent sample at x = 0.225 lies in the overlap. The nearest cell centres are 0.15 and 0.25.
+    cli_args = "hippo0:Mesh/case=foam_overlap Outputs/csv/file_base=overlap
+                hippo0:UserObjects/head/length=0.24
+                Mesh/channel/points='0 0.1 0.1  0.2 0.1 0.1  0.25 0.1 0.1  0.6 0.1 0.1  1 0.1 0.1'"
+    expect_err = "belongs to both binning regions 'tail' and 'head'"
+    requirement = 'Sampling a parent element centre in two regions shall identify both regions even when no OpenFOAM cell centre is shared.'
   []
 []
