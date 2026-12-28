@@ -1,0 +1,41 @@
+[Tests]
+  [setup]
+    type = RunCommand
+    command = 'python3 setup.py'
+  []
+  [serial]
+    type = RunApp
+    input = momentum.i
+    prereq = setup
+    max_parallel = 1
+  []
+  [isothermal]
+    type = RunApp
+    input = momentum.i
+    prereq = setup
+    max_parallel = 1
+    cli_args = 'Mesh/case=isothermal Outputs/csv/file_base=isothermal/channel'
+  []
+  [derived]
+    type = RunApp
+    input = momentum.i
+    prereq = setup
+    max_parallel = 1
+    cli_args = 'Mesh/case=derived Outputs/csv/file_base=derived/channel'
+  []
+  [verify_serial]
+    type = PythonUnitTest
+    input = test.py
+    prereq = 'serial isothermal derived'
+    requirement = 'Binned momentum shall reproduce the signed viscous source, velocity and density of a prescribed channel and return the source at physical sample points.'
+  []
+  [missing_model]
+    type = RunException
+    input = momentum.i
+    prereq = setup
+    max_parallel = 1
+    cli_args = 'Mesh/case=unsupported Outputs/csv/file_base=unsupported/channel'
+    expect_err = "Expected OpenFOAM compressible::momentumTransportModel 'momentumTransport'"
+    requirement = 'The binned momentum source shall identify the missing momentum transport model by type and registry key.'
+  []
+[]
