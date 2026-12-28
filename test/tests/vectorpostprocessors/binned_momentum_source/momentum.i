@@ -1,3 +1,7 @@
+sample_points = '0.25  0.1 0.05
+                 0.625 0.1 0.05
+                 0.875 0.1 0.05'
+
 [Mesh]
   type = FoamMesh
   case = forward
@@ -46,9 +50,7 @@
   [sample_source]
     type = SpatialUserObjectVectorPostprocessor
     userobject = momentum
-    points = '0.25  0.1 0.05
-              0.625 0.1 0.05
-              0.875 0.1 0.05'
+    points = '${sample_points}'
     execute_on = INITIAL
   []
 []

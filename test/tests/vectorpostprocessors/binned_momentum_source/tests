@@ -5,7 +5,7 @@
   []
   [serial]
     type = RunApp
-    input = momentum.i
+    input = darcy.i
     prereq = setup
     max_parallel = 1
   []
@@ -23,11 +23,32 @@
     max_parallel = 1
     cli_args = 'Mesh/case=derived Outputs/csv/file_base=derived/channel'
   []
+  [darcy_only]
+    type = RunApp
+    input = darcy.i
+    prereq = serial
+    max_parallel = 1
+    cli_args = "VectorPostprocessors/active='darcy sample_factor' Outputs/csv/file_base=forward/standalone"
+  []
+  [mixed_fallback]
+    type = RunApp
+    input = darcy.i
+    prereq = darcy_only
+    max_parallel = 1
+    cli_args = 'VectorPostprocessors/darcy/minimum_velocity=1.1 VectorPostprocessors/darcy/fallback_friction_factor=0.02 Outputs/csv/file_base=forward/fallback'
+  []
+  [zero_fallback]
+    type = RunApp
+    input = darcy.i
+    prereq = mixed_fallback
+    max_parallel = 1
+    cli_args = 'VectorPostprocessors/darcy/minimum_velocity=2 VectorPostprocessors/darcy/fallback_friction_factor=0 Outputs/csv/file_base=forward/zero'
+  []
   [verify_serial]
     type = PythonUnitTest
     input = test.py
-    prereq = 'serial isothermal derived'
-    requirement = 'Binned momentum shall reproduce the signed viscous source, velocity and density of a prescribed channel and return the source at physical sample points.'
+    prereq = 'zero_fallback isothermal derived'
+    requirement = 'Binned momentum shall reproduce the signed viscous source, velocity and density of a prescribed channel and return the source at physical sample points. The Darcy factor shall agree with the analytical values alone and alongside the source and flag only bins using the fallback.'
   []
   [missing_model]
     type = RunException
@@ -37,5 +58,41 @@
     cli_args = 'Mesh/case=unsupported Outputs/csv/file_base=unsupported/channel'
     expect_err = "Expected OpenFOAM compressible::momentumTransportModel 'momentumTransport'"
     requirement = 'The binned momentum source shall identify the missing momentum transport model by type and registry key.'
+  []
+  [invalid_diameter]
+    type = RunException
+    input = darcy.i
+    prereq = setup
+    max_parallel = 1
+    cli_args = 'VectorPostprocessors/darcy/hydraulic_diameter=0 Outputs/csv/file_base=forward/invalid_diameter'
+    expect_err = "hydraulic_diameter > 0"
+    requirement = 'The hydraulic diameter shall be positive.'
+  []
+  [invalid_threshold]
+    type = RunException
+    input = darcy.i
+    prereq = setup
+    max_parallel = 1
+    cli_args = 'VectorPostprocessors/darcy/minimum_velocity=0 Outputs/csv/file_base=forward/invalid_threshold'
+    expect_err = "minimum_velocity > 0"
+    requirement = 'The minimum velocity shall be positive.'
+  []
+  [invalid_fallback]
+    type = RunException
+    input = darcy.i
+    prereq = setup
+    max_parallel = 1
+    cli_args = 'VectorPostprocessors/darcy/fallback_friction_factor=-1 Outputs/csv/file_base=forward/invalid_fallback'
+    expect_err = "fallback_friction_factor >= 0"
+    requirement = 'The fallback friction factor shall be non-negative.'
+  []
+  [low_velocity]
+    type = RunException
+    input = darcy.i
+    prereq = setup
+    max_parallel = 1
+    cli_args = 'VectorPostprocessors/darcy/minimum_velocity=1.1 Outputs/csv/file_base=forward/low_velocity'
+    expect_err = "Bin 0 in region 'head' has streamwise velocity 1.00195"
+    requirement = 'Without a fallback the Darcy factor shall identify the low-speed bin, region and velocity.'
   []
 []
