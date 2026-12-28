@@ -12,10 +12,6 @@ public:
 
   void execute() override;
 
-  const VectorPostprocessorValue & source() const { return _source; }
-  const VectorPostprocessorValue & velocity() const { return _velocity; }
-  const VectorPostprocessorValue & density() const { return _density; }
-
 protected:
   const VectorPostprocessorValue & spatialValues() const override { return _source; }
 
