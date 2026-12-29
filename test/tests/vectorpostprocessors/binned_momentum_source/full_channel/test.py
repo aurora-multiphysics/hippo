@@ -1,4 +1,4 @@
-"""Verify plane Poiseuille flow, wall forces and two-rank channel sampling."""
+"""Verify plane Poiseuille flow, wall forces, two-rank sampling and parent transfers."""
 
 import unittest
 
@@ -103,3 +103,19 @@ class TestParallelChannel(unittest.TestCase):
                         # Sampling returns the stored bin value without further arithmetic.
                         np.testing.assert_array_equal(samples[sample], parallel[column])
                         assert_allclose(samples[sample], serial[column], **TOL)
+
+
+class TestMomentumTransfer(unittest.TestCase):
+    def test_transfers(self):
+        for case, field, reference in (
+            ("source", "momentum_source_cfd", SOURCE_N),
+            ("factor", "friction_factor_cfd", DARCY_N),
+        ):
+            for step in (0, 1):
+                with self.subTest(case=case, step=step):
+                    samples = read_csv(f"cases/{case}", "transferred", "parent", step)
+                    self.assertCountEqual(samples.dtype.names, ["id", "x", "y", "z", field])
+                    assert_allclose(samples["x"], [1 / 6, 1 / 2, 5 / 6], **TOL)
+                    assert_allclose(samples["y"], 0.1, **TOL)
+                    assert_allclose(samples["z"], 0.05, **TOL)
+                    assert_allclose(samples[field], reference, **TOL)

@@ -1,4 +1,6 @@
 [Tests]
+  parallel_scheduling = True
+
   [setup]
     type = RunCommand
     command = 'python3 setup.py'
@@ -55,7 +57,8 @@
     prereq = decompose
     min_parallel = 2
     max_parallel = 2
-    cli_args = 'Mesh/case=cases/parallel Outputs/csv/file_base=cases/parallel/channel'
+    cli_args = "Mesh/case=cases/parallel Outputs/csv/file_base=cases/parallel/channel
+                VectorPostprocessors/active='momentum darcy volume sample_source sample_factor'"
   []
   [verify_parallel]
     type = PythonUnitTest
@@ -63,5 +66,27 @@
     test_case = TestParallelChannel
     prereq = 'forward parallel'
     requirement = 'Repeated parallel channel averages and source and factor samples on each rank shall agree with the serial channel for shared and remote bins.'
+  []
+
+  [transfers]
+    requirement = 'The one-dimensional parent shall receive the signed momentum source or Darcy friction factor independently at initialisation and after one timestep.'
+    [source]
+      type = RunApp
+      input = source.i
+      prereq = setup
+      max_parallel = 1
+    []
+    [factor]
+      type = RunApp
+      input = factor.i
+      prereq = setup
+      max_parallel = 1
+    []
+    [verify]
+      type = PythonUnitTest
+      input = test.py
+      test_case = TestMomentumTransfer
+      prereq = 'transfers/source transfers/factor'
+    []
   []
 []

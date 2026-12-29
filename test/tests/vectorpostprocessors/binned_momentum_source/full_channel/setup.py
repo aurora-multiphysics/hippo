@@ -24,5 +24,8 @@ if __name__ == "__main__":
         case = shutil.copytree(baseline, cases / name)
         write_velocity(case, NY, amplitude, wall_speed)
 
+    for name in ("source", "factor"):
+        shutil.copytree(baseline, cases / name)
+
     parallel = shutil.copytree(baseline, cases / "parallel")
     shutil.copyfile(ROOT / "decomposeParDict", parallel / "system/decomposeParDict")
