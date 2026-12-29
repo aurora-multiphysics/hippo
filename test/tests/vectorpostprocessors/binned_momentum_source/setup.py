@@ -1,43 +1,21 @@
-"""Build the forward channel and copy it for the solver compatibility tests."""
+"""Prepare the 16-row channel, solver compatibility and diagnostic cases."""
 
 from pathlib import Path
 import shutil
-from string import Template
 import subprocess
 
 import numpy as np
 
+from channel import generate_case
+
 ROOT = Path(__file__).resolve().parent
-FOAM = ROOT / "foam"
-LENGTH, HEIGHT, WIDTH = 1.0, 0.2, 0.1
-NX, NY = 4, 16
 
 
-def generate_case():
-    case = ROOT / "forward"
+def copy_case(forward, name):
+    case = ROOT / name
     if case.exists():
         shutil.rmtree(case)
-    shutil.copytree(FOAM, case, ignore=shutil.ignore_patterns("*.in"))
-
-    def render(path, **values):
-        template = Template((FOAM / (path + ".in")).read_text())
-        (case / path).write_text(template.substitute(values))
-
-    render("system/blockMeshDict", length=LENGTH, height=HEIGHT, width=WIDTH, nx=NX, ny=NY)
-    render("constant/physicalProperties", mu=0.01, rho=2.0)
-
-    # blockMesh numbers this single hex block with x varying fastest.
-    y = (np.arange(NY) + 0.5) * HEIGHT / NY
-    # Fully developed channel flow with a bulk velocity of 1 m/s.
-    velocity = np.repeat(6 * y * (HEIGHT - y) / HEIGHT**2, NX)
-    render(
-        "0/U",
-        count=velocity.size,
-        velocity="\n".join(f"    ({u:.17g} 0 0)" for u in velocity),
-        wall="type noSlip;",
-    )
-    subprocess.run(["blockMesh"], cwd=case, check=True)
-    return case
+    return shutil.copytree(forward, case)
 
 
 def set_entry(case, path, key, value):
@@ -50,7 +28,7 @@ def set_entry(case, path, key, value):
 
 
 if __name__ == "__main__":
-    forward = generate_case()
+    forward = generate_case(ROOT / "forward", 16)
 
     # Give each solver its own copy of the same fields and output directory.
     for name, solver in (
@@ -58,11 +36,11 @@ if __name__ == "__main__":
         ("derived", "postprocessorTest"),
         ("unsupported", "baseTest"),
     ):
-        case = ROOT / name
-        if case.exists():
-            shutil.rmtree(case)
-        shutil.copytree(forward, case)
+        case = copy_case(forward, name)
         set_entry(case, "system/controlDict", "solver", solver)
+
+    negative = copy_case(forward, "negative")
+    set_entry(negative, "constant/physicalProperties", "mixture/equationOfState/rho", "-2")
 
     # Different material laws give the same rho = 2 and mu = 0.01 at T = 300 K.
     for key, value in (

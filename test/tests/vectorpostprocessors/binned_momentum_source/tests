@@ -59,6 +59,15 @@
     expect_err = "Expected OpenFOAM compressible::momentumTransportModel 'momentumTransport'"
     requirement = 'The binned momentum source shall identify the missing momentum transport model by type and registry key.'
   []
+  [negative_density]
+    type = RunException
+    input = darcy.i
+    prereq = setup
+    max_parallel = 1
+    cli_args = 'Mesh/case=negative Outputs/csv/file_base=negative/channel'
+    expect_err = "Bin 0 in region 'tail' requires positive density\."
+    requirement = 'The Darcy factor shall identify the bin and region where the mean density is nonpositive.'
+  []
   [invalid_diameter]
     type = RunException
     input = darcy.i

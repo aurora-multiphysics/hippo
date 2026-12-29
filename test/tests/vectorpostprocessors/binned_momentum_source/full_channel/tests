@@ -1,0 +1,67 @@
+[Tests]
+  [setup]
+    type = RunCommand
+    command = 'python3 setup.py'
+  []
+  [forward]
+    type = RunApp
+    input = full_channel.i
+    prereq = setup
+    max_parallel = 1
+  []
+  [reverse]
+    type = RunApp
+    input = full_channel.i
+    prereq = setup
+    max_parallel = 1
+    cli_args = 'Mesh/case=cases/reverse Outputs/csv/file_base=cases/reverse/channel'
+  []
+  [accelerating]
+    type = RunApp
+    input = full_channel.i
+    prereq = setup
+    max_parallel = 1
+    cli_args = 'Mesh/case=cases/accelerating Outputs/csv/file_base=cases/accelerating/channel'
+  []
+  [uniform]
+    type = RunApp
+    input = full_channel.i
+    prereq = setup
+    max_parallel = 1
+    cli_args = 'Mesh/case=cases/uniform Outputs/csv/file_base=cases/uniform/channel VectorPostprocessors/darcy/minimum_velocity=0.999 VectorPostprocessors/darcy/fallback_friction_factor=0.02'
+  []
+  [threshold_equality]
+    type = RunApp
+    input = full_channel.i
+    prereq = uniform
+    max_parallel = 1
+    cli_args = 'Mesh/case=cases/uniform Outputs/csv/file_base=cases/uniform/equality VectorPostprocessors/darcy/minimum_velocity=1 VectorPostprocessors/darcy/fallback_friction_factor=0.02'
+  []
+  [verify_serial]
+    type = PythonUnitTest
+    input = test.py
+    test_case = TestFullChannel
+    prereq = 'forward reverse accelerating threshold_equality'
+    requirement = 'The channel source and Darcy factor shall match plane Poiseuille flow within one percent, preserve signed stresses, balance wall forces and apply fallback at threshold equality.'
+  []
+  [decompose]
+    type = RunCommand
+    command = 'decomposePar -case cases/parallel'
+    prereq = setup
+  []
+  [parallel]
+    type = RunApp
+    input = full_channel.i
+    prereq = decompose
+    min_parallel = 2
+    max_parallel = 2
+    cli_args = 'Mesh/case=cases/parallel Outputs/csv/file_base=cases/parallel/channel'
+  []
+  [verify_parallel]
+    type = PythonUnitTest
+    input = test.py
+    test_case = TestParallelChannel
+    prereq = 'forward parallel'
+    requirement = 'Repeated parallel channel averages and source and factor samples on each rank shall agree with the serial channel for shared and remote bins.'
+  []
+[]
