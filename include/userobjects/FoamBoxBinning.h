@@ -2,8 +2,6 @@
 
 #include "FoamBinningBase.h"
 
-#include <string>
-
 /// An oriented rectangular box split into equal bins along its normal.
 class FoamBoxBinning : public FoamBinningBase
 {
@@ -21,9 +19,7 @@ public:
   Real binLength(unsigned int bin) const override;
 
 private:
-  RealVectorValue unitVectorParam(const std::string & name) const;
   RealVectorValue computeTransverseDirection() const;
-  void checkBin(unsigned int bin) const;
 
   const Point _origin;
   const RealVectorValue _normal;

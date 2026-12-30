@@ -3,6 +3,7 @@
 #include "GeneralUserObject.h"
 
 #include <optional>
+#include <string>
 
 /// Static geometry of a region divided into streamwise bins.
 class FoamBinningBase : public GeneralUserObject
@@ -32,5 +33,9 @@ public:
   virtual Real binLength(unsigned int bin) const = 0;
 
 protected:
+  RealVectorValue unitVectorParam(const std::string & name) const;
+  void checkBin(unsigned int bin) const;
+
+  static constexpr Real tolerance = 1e-12; // Absolute distance in mesh coordinate units.
   const unsigned int _nbins;
 };

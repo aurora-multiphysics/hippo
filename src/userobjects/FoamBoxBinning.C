@@ -36,22 +36,6 @@ FoamBoxBinning::FoamBoxBinning(const InputParameters & params)
     _height(getParam<Real>("height")),
     _bin_length(getParam<Real>("length") / _nbins)
 {
-  for (const auto name : {"length", "width", "height"})
-    if (!std::isfinite(getParam<Real>(name)))
-      paramError(name, "The dimension must be finite.");
-
-  if (_bin_length == 0)
-    paramError("nbins", "The specified length and number of bins give a zero bin length.");
-}
-
-RealVectorValue
-FoamBoxBinning::unitVectorParam(const std::string & name) const
-{
-  const auto & vector = getParam<RealVectorValue>(name);
-  const Real magnitude = std::hypot(vector(0), vector(1), vector(2));
-  if (!std::isfinite(magnitude) || magnitude == 0)
-    paramError(name, "The direction must have finite, nonzero magnitude.");
-  return vector / magnitude;
 }
 
 RealVectorValue
@@ -77,7 +61,6 @@ FoamBoxBinning::computeTransverseDirection() const
 std::optional<unsigned int>
 FoamBoxBinning::bin(const Point & point) const
 {
-  constexpr Real tolerance = 1e-12; // Absolute distance in mesh coordinate units.
   const auto offset = point - _origin;
   const Real axial = offset * _normal;
   const Real width = offset * _width_direction;
@@ -105,11 +88,4 @@ FoamBoxBinning::binLength(unsigned int bin) const
 {
   checkBin(bin);
   return _bin_length;
-}
-
-void
-FoamBoxBinning::checkBin(unsigned int bin) const
-{
-  if (bin >= _nbins)
-    mooseError("Bin index ", bin, " is outside the valid range [0, ", _nbins, ").");
 }
